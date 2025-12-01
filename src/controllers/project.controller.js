@@ -398,20 +398,21 @@ module.exports = {
       const project = await Project.findByPk(projectId);
       if (!project) {
         await t.rollback();
-        return response.status(404).json({ message: "Projeto não encontrado"});
+        return response.status(404).json({ message: "Projeto não encontrado" });
       }
       // Verifica se é o criador do projeto
       if (project.creatorId !== userId) {
         await t.rollback();
-        return response.status(403).json({ message: "Apenas o criador pode excluir o projeto"});
+        return response.status(403).json({ message: "Apenas o criador pode excluir o projeto" });
       }
 
       // Verifica existencia de brainstormings associadas
-      const brainstormings = await Brainstorming.findAll({Where: {ProjectId}, transaction: t});
+      const brainstormings = await Brainstorming.findAll({ Where: { ProjectId }, transaction: t });
 
       if (brainstormings.length > 0) {
         await t.rollback();
-        return response.status(400).json({ message: "Não é possivel remover projeto, pois há brainstorms associadas. Remova primeiro as brainstorms.", hasBrainstormings : true,
+        return response.status(400).json({
+          message: "Não é possivel remover projeto, pois há brainstorms associadas. Remova primeiro as brainstorms.", hasBrainstormings: true,
         })
       }
 
@@ -423,9 +424,9 @@ module.exports = {
       });
 
       //Exclusão em cascata
-      await UserStories.destroy({ where: { projectId }, transaction: t});
-      await ProjectUser.destroy({ where: { projectId }, transaction: t});
-      await Project.destroy({ where: { projectId }, transaction: t});
+      await UserStories.destroy({ where: { projectId }, transaction: t });
+      await ProjectUser.destroy({ where: { projectId }, transaction: t });
+      await Project.destroy({ where: { projectId }, transaction: t });
 
       //Notificar membros do projeto 
       for (const member of projectUsers) {
@@ -445,10 +446,10 @@ module.exports = {
         }
       }
       await t.commit();
-      return response.status(200).json({ message: "Projeto excluido com sucesso."});
+      return response.status(200).json({ message: "Projeto excluido com sucesso." });
     } catch (error) {
       if (!t.finished) await t.rollback();
-      return response.status(500).json({ message: error.message});
+      return response.status(500).json({ message: error.message });
     }
   },
 
@@ -647,28 +648,28 @@ module.exports = {
 
       if (userCreateProject) {
 
-          const inviter = await User.findOne({ where: { id: userId }, attributes: ["fullName", "email"] });
-          const inviterName = inviter && inviter.fullName ? inviter.fullName : request.userEmail || "Um usuário";
-          const projectLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/projects/${projectId}`;
-          // Deixei a variável FRONTEND_URL no .env apontando para a URL do frontend (ex: 'http://localhost:3000')
+        const inviter = await User.findOne({ where: { id: userId }, attributes: ["fullName", "email"] });
+        const inviterName = inviter && inviter.fullName ? inviter.fullName : request.userEmail || "Um usuário";
+        const projectLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/projects/${projectId}`;
+        // Deixei a variável FRONTEND_URL no .env apontando para a URL do frontend (ex: 'http://localhost:3000')
 
-          try {
-            await mailer.sendMail({
-              to: memberEmail,
-              from: "mailusarp@gmail.com",
-              template: "project_invite",
-              subject: "Você foi convidado para um projeto - USARP Tool",
-              context: {
-                memberName: user.fullName,
-                projectName: project.projectName,
-                inviterName,
-                projectLink
-              },
-            });
-          } catch (emailError) {
-            console.error(`Erro ao enviar e-mail de convite para ${memberEmail}:`, emailError && emailError.message ? emailError.message : emailError);
-          }
+        try {
+          await mailer.sendMail({
+            to: memberEmail,
+            from: "mailusarp@gmail.com",
+            template: "project_invite",
+            subject: "Você foi convidado para um projeto - USARP Tool",
+            context: {
+              memberName: user.fullName,
+              projectName: project.projectName,
+              inviterName,
+              projectLink
+            },
+          });
+        } catch (emailError) {
+          console.error(`Erro ao enviar e-mail de convite para ${memberEmail}:`, emailError && emailError.message ? emailError.message : emailError);
         }
+      }
 
       return response.status(201).json({ message: "Membro adicionado ao projeto com sucesso" });
     } catch (error) {
@@ -721,7 +722,7 @@ module.exports = {
     }
   },
 
-  async listProjects (request, response) {
+  async listProjects(request, response) {
     try {
       const userEmail = request.userEmail;
       const userId = request.userId
@@ -731,7 +732,7 @@ module.exports = {
         attributes: ["projectId"]
       })
       const creatorProjects = await Project.findAll({
-        where: { creatorId: userId},
+        where: { creatorId: userId },
         attributes: ["projectId"]
       })
 
@@ -753,51 +754,52 @@ module.exports = {
       } = request.query;
 
       const offsetValue = offset ? parseInt(offset, 10) : 0;
-      const limitValue = limit ? parseInt(limit, 10): 10;
+      const limitValue = limit ? parseInt(limit, 10) : 10;
 
       const projectFilter = {
-      id: { [Op.in]: allProjectsIds },
-      ...(status ? { status } : {}),
-      ...(projectName ? { projectName: { [Op.like]: `%${projectName}%` } } : {}),
-    };
-
-    const order = [];
-    if (orderBy && (orderBy === 'createdAt' || orderBy === 'updateAt')){
-      order.push([
-        orderBy,
-        orderDirection && orderDirection.toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
-      ])
-    }
-
-    const { rows: projects, count: total} = await Project.findAndCountAll({
-      where: projectFilter,
-      offset: offsetValue,
-      limit: limitValue,
-      order: order.length > 0 ? order : undefined,
-    })
-
-    const formattedProjects = await promises.all(projects.map(async (project)=>{
-      const projectData = project.toJSON();
-      return {
-        projectName: projectData.projectName,
-        creatorName: projectData.creator.fullName,
-        createdAt: projectData.createdAt,
-        canEdit: projectData.creatorId === userId,
-        canDelete: projectData.creatorId === userId,
+        id: { [Op.in]: allProjectsIds },
+        ...(status ? { status } : {}),
+        ...(projectName ? { projectName: { [Op.like]: `%${projectName}%` } } : {}),
       };
-    }));
 
-    return response.status(200).json({
-      projects: formattedProjects,
-      pagination: {
+      const order = [];
+      if (orderBy && (orderBy === 'createdAt' || orderBy === 'updateAt')) {
+        order.push([
+          orderBy,
+          orderDirection && orderDirection.toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
+        ])
+      }
+
+      const { rows: projects, count: total } = await Project.findAndCountAll({
+        where: projectFilter,
         offset: offsetValue,
         limit: limitValue,
-        total,
-      }});
+        order: order.length > 0 ? order : undefined,
+      })
+
+      const formattedProjects = await promises.all(projects.map(async (project) => {
+        const projectData = project.toJSON();
+        return {
+          projectName: projectData.projectName,
+          creatorName: projectData.creator.fullName,
+          createdAt: projectData.createdAt,
+          canEdit: projectData.creatorId === userId,
+          canDelete: projectData.creatorId === userId,
+        };
+      }));
+
+      return response.status(200).json({
+        projects: formattedProjects,
+        pagination: {
+          offset: offsetValue,
+          limit: limitValue,
+          total,
+        }
+      });
 
     } catch (error) {
       console.error(error);
-      return response.status(500).json({ message: error.message});
+      return response.status(500).json({ message: error.message });
     }
   },
 };
